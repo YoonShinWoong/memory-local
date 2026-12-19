@@ -10,7 +10,7 @@ const crypto = require('node:crypto');
 const readline = require('node:readline');
 const terminal = require('node:readline/promises');
 if (require.main === module) process.umask(0o077);
-const version = '0.1.0';
+const version = '0.1.1';
 const language = process.env.MEMORY_LOCAL_LANG || process.env.LC_ALL || process.env.LANG || 'en';
 const ko = /^ko(?:[._-]|$)/i.test(language);
 const t = (korean, english) => (ko ? korean : english);
@@ -91,7 +91,7 @@ function safeFolder(root) {
   return fs.statSync(root).isDirectory();
 }
 
-function projectFor(cfg, cwd) {
+function resolveProject(cfg, cwd) {
   if (typeof cwd !== 'string' || !path.isAbsolute(cwd)) return;
   try {
     cwd = fs.realpathSync(cwd);
@@ -101,7 +101,28 @@ function projectFor(cfg, cwd) {
   const match = [...cfg.links, ...cfg.disabled]
     .filter((x) => inside(x.root, cwd))
     .sort((a, b) => b.root.length - a.root.length)[0];
-  if (cfg.links.includes(match)) return match.name;
+  if (cfg.links.includes(match)) return { project: match.name, cwd };
+}
+
+function projectFor(cfg, cwd) {
+  return resolveProject(cfg, cwd)?.project;
+}
+
+function nestedRoots(cfg, parent) {
+  return [...cfg.links, ...cfg.disabled].filter(
+    (link) => link !== parent && inside(parent.root, link.root),
+  );
+}
+
+// A parent may have collected a child's conversations before the split.
+// Filter even warm indexes using current boundaries. Rows without a path
+// are ambiguous if a more specific root exists, including a disabled one.
+function scopeFor(cfg, project) {
+  const parent = cfg.links.find((link) => link.name === project);
+  if (!parent) return () => false;
+  const children = nestedRoots(cfg, parent);
+  if (!children.length) return () => true;
+  return (row) => !!row.cwd && !children.some((link) => inside(link.root, row.cwd));
 }
 
 function addFolder(cfg, folder) {
@@ -182,7 +203,23 @@ function vault(cfg) {
   function save(r) {
     const label = id('record', r.project, r.session, r.question, r.answer);
     const file = path.join(folder(r.project), label + '.mem');
-    if (fs.existsSync(file)) return false;
+    if (fs.existsSync(file)) {
+      // A matching transcript can restore a missing path on an old record.
+      if (r.cwd) {
+        let old;
+        try {
+          old = record(r.project, label);
+        } catch {
+          // Keep damaged originals intact. "status" reports unreadable rows.
+          return false;
+        }
+        if (!old.cwd) {
+          write(file, seal(key, 'record:' + label, { ...old, cwd: r.cwd }));
+          fs.rmSync(path.join(folder(r.project), 'search-v2.index'), { force: true });
+        }
+      }
+      return false;
+    }
     write(file, seal(key, 'record:' + label, r));
     return true;
   }
@@ -216,7 +253,7 @@ function vault(cfg) {
       if (fs.existsSync(file)) {
         try {
           const cache = open(key, aad, fs.readFileSync(file));
-          if (cache.entries.every((e) => labels.has(e.id))) {
+          if (cache.revision === 3 && cache.entries.every((e) => labels.has(e.id))) {
             entries = cache.entries;
             postings = Object.setPrototypeOf(cache.postings, null);
             for (const e of entries) labels.delete(e.id);
@@ -234,22 +271,27 @@ function vault(cfg) {
           continue;
         }
         if (!valid(r.question) || !valid(r.answer)) continue;
+        const q = words(r.question),
+          a = words(r.answer);
         const i = entries.push({
           id: label,
+          cwd: r.cwd,
+          origin: r.origin,
+          correction: isCorrection(r.question) || undefined,
+          fresh: newTopic.test(r.question) || undefined,
+          terse: !q.size || onlyRequestEnding(r.question) || undefined,
           session: r.session,
           source: r.source,
           time: r.time,
           shown: r.shown,
         });
-        const q = words(r.question),
-          a = words(r.answer);
         for (const t of q) (postings[t] ??= []).push(i);
         for (const t of a) if (!q.has(t)) (postings[t] ??= []).push(-i);
       }
       // Merge the small unsaved tail in memory instead of rewriting a big file for each turn.
       if (entries.length > cached && (warm || entries.length - cached >= 32)) {
         try {
-          write(file, seal(key, aad, { entries, postings }));
+          write(file, seal(key, aad, { revision: 3, entries, postings }));
         } catch {
           /* Optional cache. */
         }
@@ -267,15 +309,18 @@ function vault(cfg) {
           if (pos > 0) e.qHits++;
         }
       }
-      for (const entry of entries) rows.push(entry);
+      const visible = scopeFor(cfg, project);
+      for (const entry of entries) if (visible(entry)) rows.push(entry);
     }
     return rows;
   }
 
   function records(projects) {
     const rows = [];
-    let errors = 0;
+    let errors = 0,
+      hidden = 0;
     for (const project of new Set(projects)) {
+      const visible = scopeFor(cfg, project);
       const dir = folder(project);
       if (!fs.existsSync(dir)) continue;
       if (!fs.lstatSync(dir).isDirectory()) {
@@ -285,13 +330,15 @@ function vault(cfg) {
       for (const file of fs.readdirSync(dir)) {
         if (!/^[a-f0-9]{64}\.mem$/.test(file)) continue;
         try {
-          rows.push(record(project, file.slice(0, -4)));
+          const row = record(project, file.slice(0, -4));
+          if (visible(row)) rows.push(row);
+          else hidden++;
         } catch {
           errors++;
         }
       }
     }
-    return { rows, errors };
+    return { rows, errors, hidden };
   }
 
   return { id, session, pending, take, save, records, lookup, record };
@@ -330,6 +377,7 @@ for (const group of [
   '검색 search',
   '버튼 button',
   '재시도 retry',
+  '잠금 lock',
   '분산락 distributedlock',
   '만료시간 ttl',
   '롤백 rollback',
@@ -357,6 +405,12 @@ function words(text) {
     .replace(/회원\s*가입/g, '회원가입')
     .replace(/로그\s*인/g, '로그인');
   for (const token of normalized.match(/[a-z0-9]+|[가-힣]+|[\p{L}\p{N}]+/gu) || []) {
+    // A standalone 락 (lock) carries meaning even though most one-character
+    // tokens are particles. Keep it distinct from an unrelated timeout.
+    if (token.startsWith('락') && token.replace(particle, '') === '락') {
+      add('잠금');
+      continue;
+    }
     if (ignore.has(token) || token.length < 2 || /^\d+$/.test(token)) continue;
     if (!/^[가-힣]/.test(token)) {
       add(token);
@@ -388,6 +442,15 @@ function excerpt(text, terms, size, tail = false) {
 
 const follow =
   /이어받|이어서|그다음|남은\s*(?:부분|거|건|작업|일)|진행\s*상황|이어\s*(?:가|할|해|줘|서|진행)|마저|하던|어디까지|그거|그걸|나머지|다음\s*(?:단계|작업|할 일)|방금|아까|그대로|계속|(?:지난|최근|이전)\s*(?:작업|대화)|\b(?:resume|continue|pick up|where (?:did )?we|go ahead|next steps?)\b/i;
+// Only strip a request ending when checking a short follow-up. A topic such
+// as 로그인 in "이어서 로그인 해볼래?" must still go through keyword search.
+const requestEnding =
+  /(?:넘어\s*가(?:자|\s*볼까요?)|(?:해\s*)?(?:볼래요?|볼까요?|봅시다)|(?:해|끝내)\s*(?:줘|주세요)|(?:진행\s*)?부탁(?:드립니다|드려요|할게요)|ㄱㄱ)[\s.!?~…]*$/u;
+function onlyRequestEnding(text) {
+  if (text.length > 100) return false;
+  const stem = text.replace(requestEnding, '');
+  return stem !== text && !words(stem).size;
+}
 const newTopic =
   /^(?:새\s*(?:주제|작업|질문)|새로\s*시작|이전\s*(?:기록|대화|내용)\s*(?:은|는|을|를)?\s*(?:무시|빼고|잊고)|start (?:fresh|over)|new (?:topic|task)\b)/i;
 const recall =
@@ -407,6 +470,44 @@ function localDay(query) {
   return at.toDateString();
 }
 const sameThread = (a, b) => a.session === b.session && a.project === b.project;
+
+// Only an adjacent, subject-free change can inherit the preceding topic.
+// Do not treat a fresh instruction ("change the login page") as a correction.
+function isCorrection(question) {
+  const q = question.trim();
+  if (q.length > 100) return false;
+  return (
+    /^(?:아니(?:야)?|정정|그럼|그거|대신)?[\s,!.]*(?:\d+(?:\.\d+)?\s*(?:밀리초|초|분|시간|일|주|개월|년|회|번|개|명|건|%|ms|s|MB|GB)?|[a-z][\w.-]+)(?:으)?로\s*(?:(?:바꾸|줄이|늘리)(?:자|죠|겠습니다)|(?:바꿔|줄여|늘려|해)\s*(?:줘|주세요|봐|보자)?|하자|할게|(?:변경|수정|정정)\s*(?:하자|해줘|해주세요)?)[\s.!?]*$/i.test(
+      q,
+    ) ||
+    /^(?:(?:no|actually|correction)[,!:]?\s+)?(?:make it|change (?:it|that) to|use|reduce it to|increase it to)\s+\d+(?:\.\d+)?(?:\s*(?:ms|s|seconds?|minutes?|hours?|days?|weeks?|times|%|mb|gb))?(?: instead)?[.!]?$/i.test(
+      q,
+    )
+  );
+}
+
+// Candidates are newest first. A later task in the same thread breaks the
+// chain. Keep the latest revision plus the original question for context.
+function withCorrections(hits, candidates) {
+  if (!candidates.some((r) => r.correction)) return hits;
+  const changes = new Map();
+  for (const row of candidates) {
+    const next = changes.get(row.session);
+    if (
+      next &&
+      sameThread(next, row) &&
+      next.cwd === row.cwd &&
+      next.time > row.time &&
+      next.time - row.time < 2 * 3600e3
+    ) {
+      row.revision = next.revision || next;
+      row.revision.revises = row.id;
+    }
+    if (row.correction) changes.set(row.session, row);
+    else changes.delete(row.session);
+  }
+  return [...new Set(hits.map((hit) => hit.revision || hit))];
+}
 
 // Automatic context is deliberately more selective than an explicit CLI search.
 function retrieve(db, projects, query, { session, current, explicit = false, manual = false } = {}) {
@@ -437,7 +538,7 @@ function retrieve(db, projects, query, { session, current, explicit = false, man
       query,
     );
   const continuing = !manual && (follow.test(query) || shortFollow);
-  const generic = continuing && !strong.length;
+  const generic = continuing && (!strong.length || onlyRequestEnding(text));
   if (!manual && !explicit && !strong.length && !continuing && !recall.test(query)) return [];
   if (generic && !named && !explicit && !wanted) projects = [current];
   const rows = db.lookup(projects, terms).sort((a, b) => b.time - a.time);
@@ -457,12 +558,29 @@ function retrieve(db, projects, query, { session, current, explicit = false, man
       candidates[0];
     if (!latest || (!explicit && !named && !wanted && !date && own[0]?.time >= latest.time)) return [];
     if (shortFollow && !follow.test(query) && Date.now() - latest.time > 4 * 3600e3) return [];
-    // One thread only. A terse last exchange often needs its preceding decision.
+    // Follow at most one stored link, and only among currently eligible
+    // records in the same project. Never copy the old text into a new row.
     chosen.push(latest);
-    const prior = candidates.find(
-      (r) => sameThread(r, latest) && r.id !== latest.id && latest.time - r.time < 2 * 3600e3,
-    );
+    const origin =
+      latest.origin &&
+      candidates.find(
+        (r) => r.id === latest.origin && r.project === latest.project && r.time <= latest.time,
+      );
+    const prior =
+      origin ||
+      (!latest.fresh &&
+        candidates.find(
+          (r) =>
+            sameThread(r, latest) &&
+            r.cwd === latest.cwd &&
+            r.id !== latest.id &&
+            latest.time - r.time < 2 * 3600e3,
+        ));
     if (prior) chosen.push(prior);
+    if (generic && latest.project === current) {
+      const subject = origin || (latest.terse && prior) || latest;
+      latest.handoffOrigin = subject.id;
+    }
   } else {
     const freq = new Map(terms.map((t) => [t, 0]));
     for (const r of candidates) for (const t of r.matches) freq.set(t, freq.get(t) + 1);
@@ -471,7 +589,9 @@ function retrieve(db, projects, query, { session, current, explicit = false, man
       const hits = r.matches.filter((t) => !weak.has(t));
       if (!manual && !explicit) {
         if (strong.length && !hits.length) continue;
-        if (!strong.length && r.project !== current && !named) continue;
+        // A single shared word such as "login" does not establish that
+        // another project's policy is relevant to the current task.
+        if (r.project !== current && !named && hits.length < 2) continue;
         if (strong.length >= 3 && hits.length < 2 && !recall.test(query) && !named) continue;
       }
       const score = r.matches.reduce(
@@ -487,23 +607,25 @@ function retrieve(db, projects, query, { session, current, explicit = false, man
       chosen.push(r);
     }
     chosen.sort((a, b) => b.score - a.score || b.time - a.time);
-    if (manual) return chosen.slice(0, 10);
+    if (manual) return withCorrections(chosen.slice(0, 10), candidates);
     if (!chosen.length) return [];
     const threshold = chosen[0].score * 0.54;
     while (chosen.at(-1)?.score < threshold) chosen.pop();
     chosen.length = Math.min(chosen.length, 3);
   }
-  if (explicit || recall.test(query)) return chosen;
-  return chosen.filter((r) => !seen.has(r.id));
+  const updated = withCorrections(chosen, candidates);
+  if (explicit || recall.test(query)) return updated;
+  return updated.filter((r) => !seen.has(r.id));
 }
 
 function snippets(db, hits, handoff = false) {
   const results = [],
     dedup = new Set();
   for (const hit of hits) {
-    let r;
+    let r, original;
     try {
       r = db.record(hit.project, hit.id);
+      if (hit.revises) original = db.record(hit.project, hit.revises);
     } catch {
       continue;
     }
@@ -515,6 +637,8 @@ function snippets(db, hits, handoff = false) {
       project: r.project,
       source: r.source,
       date: new Date(r.time).toISOString(),
+      ...(original &&
+        valid(original.question) && { revisesQuestion: excerpt(original.question, hit.matches, 180) }),
       question: excerpt(r.question, hit.matches, 180),
       answer,
     });
@@ -571,22 +695,24 @@ function select(cfg, current, prompt) {
 function hook(cfg, db, source, input) {
   const { cwd, session_id, hook_event_name, prompt, last_assistant_message } = input;
   if (!['claude', 'codex'].includes(source) || input.agent_id || !session_id) return {};
-  const project = projectFor(cfg, cwd);
-  if (!project) return {};
+  const location = resolveProject(cfg, cwd);
+  if (!location) return {};
+  const { project } = location;
   const session = db.session(source, session_id);
   const turn = db.id('turn', session, (source === 'codex' ? input.turn_id : input.prompt_id) || '');
   if (hook_event_name === 'UserPromptSubmit') {
     db.pending(turn, null);
     if (!valid(prompt)) return {};
     const { projects, query, cross, explicit } = select(cfg, project, prompt);
-    const start = { project, source, session, question: limit(prompt), time: Date.now() };
+    const start = { ...location, source, session, question: limit(prompt), time: Date.now() };
     const hits = retrieve(db, projects, query, { session, current: project, explicit });
-    if (!cross) db.pending(turn, { ...start, shown: hits.map((r) => r.id) });
+    if (!cross)
+      db.pending(turn, { ...start, shown: hits.map((r) => r.id), origin: hits[0]?.handoffOrigin });
     return asContext(snippets(db, hits, follow.test(query)), project, query);
   }
   if (hook_event_name === 'Stop') {
     const start = db.take(turn);
-    if (start && start.project === project && valid(last_assistant_message)) {
+    if (start && start.project === project && start.cwd === location.cwd && valid(last_assistant_message)) {
       db.save({ ...start, time: Date.now(), answer: limit(last_assistant_message) });
     }
   }
@@ -594,17 +720,17 @@ function hook(cfg, db, source, input) {
 }
 
 // Use only native user + assistant text, never tool results or hidden reasoning.
-function plain(content) {
+function plain(content, type = 'text') {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   return content
-    .filter((x) => x?.type === 'text' && typeof x.text === 'string')
+    .filter((x) => x?.type === type && typeof x.text === 'string')
     .map((x) => x.text)
     .join('\n');
 }
 
 async function* pairs(file, source) {
-  let cwd, sid, current;
+  let cwd, sid, current, turnId, aborted, needsCompletion;
   const lines = readline.createInterface({
     input: fs.createReadStream(file, { encoding: 'utf8' }),
     crlfDelay: Infinity,
@@ -625,14 +751,53 @@ async function* pairs(file, source) {
       if (row.type === 'session_meta') {
         cwd = p.cwd;
         sid = p.id;
+        current = turnId = null;
+        aborted = false;
+        continue;
       }
-      if (row.type === 'turn_context' && p.cwd) cwd = p.cwd;
-      if (row.type !== 'event_msg') continue;
+      if (row.type === 'turn_context') {
+        if ((turnId && p.turn_id && turnId !== p.turn_id) || (p.cwd && cwd !== p.cwd)) {
+          current = null;
+          aborted = false;
+        }
+        turnId = p.turn_id || turnId;
+        cwd = p.cwd || cwd;
+        continue;
+      }
+      // response_item also contains injected context, tools and system text.
+      if (row.type !== 'event_msg' || (p.thread_id && p.thread_id !== sid)) continue;
+      if (p.type === 'task_started') {
+        turnId = p.turn_id;
+        current = null;
+        aborted = false;
+        continue;
+      }
+      if (turnId && p.turn_id && p.turn_id !== turnId) continue;
+      if (p.type === 'turn_aborted') {
+        current = turnId = null;
+        aborted = true;
+        continue;
+      }
+      const item = p.type === 'item_completed' ? p.item : null;
+      if (item?.type === 'UserMessage') question = plain(item.content);
+      if (item?.type === 'AgentMessage' && item.phase === 'final_answer')
+        answer = plain(item.content, 'Text');
       if (p.type === 'user_message') question = p.message ?? '';
       if (p.type === 'agent_message' && (!p.phase || p.phase === 'final_answer')) answer = p.message;
-      if (p.type === 'turn_aborted') current = null;
+      if (question !== undefined) {
+        turnId ||= p.turn_id;
+        aborted = false;
+        // A repeated representation is fine. Do not mix distinct inputs in one turn.
+        if (turnId && current) {
+          if (current.question !== question) current.question = '';
+          continue;
+        }
+      }
       if (p.type === 'task_complete') {
+        if (!current && !aborted) yield { cwd, unsupported: true };
         answer = p.last_agent_message || current?.answer;
+        turnId = null;
+        aborted = false;
         done = true;
       }
     } else {
@@ -655,7 +820,9 @@ async function* pairs(file, source) {
       }
     }
     if (question !== undefined) {
-      if (current?.answer) yield current;
+      if (current?.answer && !needsCompletion) yield current;
+      // Older id-less Codex transcripts may omit task_complete.
+      needsCompletion = source === 'codex' && (!!turnId || row.payload.type === 'item_completed');
       current = { cwd, sid, question, time: Date.parse(row.timestamp) };
     }
     if (current && answer) current.answer = answer;
@@ -664,7 +831,7 @@ async function* pairs(file, source) {
       current = null;
     }
   }
-  if (current?.answer) yield current;
+  if (current?.answer && !needsCompletion) yield current;
 }
 
 function* logs(root, depth) {
@@ -724,14 +891,19 @@ function discover() {
 }
 
 async function backfill(cfg, db, include) {
-  const stats = { claude: 0, codex: 0, skipped: 0, added: 0, errors: 0 };
+  const stats = { claude: 0, codex: 0, skipped: 0, added: 0, errors: 0, unsupported: 0 };
   const cache = new Map();
   for (const { file, source } of transcripts()) {
     try {
-      for await (const { sid, question, answer, cwd, time } of pairs(file, source)) {
-        if (!cache.has(cwd)) cache.set(cwd, projectFor(cfg, cwd));
-        const project = cache.get(cwd);
+      for await (const { sid, question, answer, cwd, time, unsupported } of pairs(file, source)) {
+        if (!cache.has(cwd)) cache.set(cwd, resolveProject(cfg, cwd));
+        const location = cache.get(cwd);
+        const project = location?.project;
         if (!project || !include.includes(project)) continue;
+        if (unsupported) {
+          stats.unsupported++;
+          continue;
+        }
         if (
           !sid ||
           !Number.isFinite(time) ||
@@ -745,7 +917,7 @@ async function backfill(cfg, db, include) {
         stats[source]++;
         if (
           db.save({
-            project,
+            ...location,
             source,
             session: db.session(source, sid),
             question: limit(question),
@@ -761,6 +933,13 @@ async function backfill(cfg, db, include) {
     }
   }
   db.lookup(include, [], true);
+  if (stats.unsupported)
+    console.log(
+      t(
+        '질문 형식을 인식하지 못한 Codex 대화 ' + stats.unsupported + '건을 건너뛰었습니다.',
+        'Skipped ' + stats.unsupported + ' Codex turns with unrecognized prompt formats.',
+      ),
+    );
   console.log(
     t(
       'Claude Code ' +
@@ -1023,6 +1202,13 @@ async function add(cfg, args, first) {
     t('\n함께 검색할 프로젝트와 하위 폴더', 'Projects to search together, including subdirectories'),
   );
   for (const l of cfg.links) console.log('  ' + l.name + '  →  ' + l.root);
+  if (cfg.links.some((parent) => nestedRoots(cfg, parent).length))
+    console.log(
+      t(
+        '하위 프로젝트 기록과 경로가 불분명한 이전 기록은 상위 프로젝트 검색에서 제외합니다. import로 원본에서 경로를 복구할 수 있습니다.',
+        'Parent searches exclude nested projects and older records with unknown paths. Run import to restore paths from available transcripts.',
+      ),
+    );
   console.log(
     t(
       '각 CLI의 사용자 설정에 훅을 등록하고, 질문과 최종 답변을 이 컴퓨터에 저장합니다.',
@@ -1079,14 +1265,14 @@ function status(cfg) {
   for (const [src, count, file] of installed())
     console.log(src + t(' 훅 ', ' hooks ') + count + '/2 · ' + file);
   for (const l of cfg.links) {
-    const { rows, errors } = db.records([l.name]);
+    const { rows, errors, hidden } = db.records([l.name]);
     console.log(
       l.name +
         ' → ' +
         l.root +
         t(
-          ' · 대화 ' + rows.length + '쌍 · 읽기 오류 ' + errors,
-          ` · ${rows.length} pairs · ${errors} read errors`,
+          ' · 대화 ' + rows.length + '쌍 · 검색 제외 ' + hidden + '쌍 · 읽기 오류 ' + errors,
+          ` · ${rows.length} pairs · hidden ${hidden} · ${errors} read errors`,
         ),
     );
   }
@@ -1232,6 +1418,7 @@ async function main() {
   if (!results.length) console.log(t('검색 결과가 없습니다.', 'No results.'));
   for (const r of results) {
     console.log('\n[' + r.source + ' · ' + r.project + ' · ' + r.date + ']');
+    if (r.revisesQuestion) console.log(t('정정한 질문 · ', 'Revises · ') + clean(r.revisesQuestion));
     console.log('Q. ' + clean(r.question) + '\nA. ' + clean(r.answer));
   }
 }

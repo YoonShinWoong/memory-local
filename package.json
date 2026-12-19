@@ -1,6 +1,6 @@
 {
   "name": "memory-local",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Share selected project context between Claude Code and Codex on one computer.",
   "license": "MIT",
   "bin": {

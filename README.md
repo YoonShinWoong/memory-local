@@ -44,10 +44,10 @@ You fixed duplicate payments in Claude Code. The retry test is still on your lis
 ## Highlights
 
 - **Continue a recent task.**<br>
-  A short follow-up like “Continue” looks for the latest thread in the current project. If you just worked on another project, its newer messages stay out of that handoff.
+  A short follow-up like “Continue” finds up to two exchanges from the current project. When you switch tools again, the latest update can travel with the original task.
 
 - **Find decisions across projects.**<br>
-  Ask “Which retry policy did we pick?” to search the folders you connected. The index recognizes Korean particles and a small set of English and Korean development terms.
+  Ask “Which retry policy did we pick?” to search the folders you connected. Automatic topic searches need two matching keywords to bring in another project's records. Name a project to search it with one keyword.
 
 - **Keep the prompt focused.**<br>
   The hook supplies up to three excerpts. It skips the active session, reduces repeats, and returns nothing when there is no relevant match.
@@ -82,6 +82,17 @@ Normal use needs no special syntax. To narrow a particular request, try one of t
 | `New topic, redesign the navbar` | Skip retrieval and save the completed turn |
 | `[private] review this example` | Skip both retrieval and saving |
 
+### Updating an existing installation
+
+Run these commands in your checkout. Restart both CLIs and check `/hooks`.
+
+```sh
+git pull --ff-only
+node memory-local.cjs install
+```
+
+To recover previously missed Codex conversations, run `node memory-local.cjs import` and review the selected projects. Matching native transcripts can also restore missing working paths on older records.
+
 ## How it works
 
 ```mermaid
@@ -105,18 +116,20 @@ The script has no telemetry or network client. The receiving CLI may store or tr
 | Location in `~/.shared-memory/` | Contents |
 |---|---|
 | `config.json` | Selected paths and local decryption key |
-| `local-records/` | Encrypted question and answer pairs and search indexes |
+| `local-records/` | Encrypted turns, working paths, handoff references and search indexes |
 | `pending/` | Encrypted prompts waiting for the answer |
 | `app/` | The installed copy of the script |
+
+When you connect a subfolder separately, searches in its parent exclude earlier turns from that subfolder. This applies even after disconnecting the child. Older records without a working path are hidden in that parent too. Check the hidden count with `status`.
 
 The key lives alongside the data. Anyone with access to this OS account can read it. Keep this directory out of shared folders and version control. See [security and deletion](SECURITY.md) for details.
 
 ### Current scope
 
 - **Local CLIs on one computer.** Cloud-only sessions cannot run these local hooks. Link worktrees outside selected folders separately.
-- **Search uses words and recency.** Distant paraphrases may be missed. Historical imports depend on compatible JSONL records and matching paths. Each side of a stored turn is limited to 12,000 characters.
+- **Search uses words and recency.** A recognized correction like “Actually, make it 5 minutes” immediately after a decision can replace its old value while retaining the original question. Distant paraphrases and later corrections may be missed. Historical imports depend on compatible JSONL records and matching paths. Each side of a stored turn is limited to 12,000 characters.
 - **Privacy controls apply to Memory Local.** Secret filters can miss sensitive text. The original CLI may keep a private turn. Existing quotations can persist in other answers.
-- **Testing.** [Automated checks](https://github.com/YoonShinWoong/memory-local/actions/workflows/ci.yml) run on macOS, Windows and Ubuntu with Node.js 22 and 24 using fictional data. Codex hook discovery was verified on Linux. Live model replies and end-to-end CLI use on macOS and Windows still need field testing. In WSL, run setup and both CLIs in the same distribution.
+- **Testing.** [Automated checks](https://github.com/YoonShinWoong/memory-local/actions/workflows/ci.yml) run on macOS, Windows and Ubuntu with Node.js 22 and 24 using fictional data. On Linux we verified both directions with Claude Code 2.1.353 and Codex 0.179.0 against a local mock API. Live model replies and end-to-end CLI use on macOS and Windows still need field testing. In WSL, run setup and both CLIs in the same distribution.
 
 <details>
 <summary>Commands, configuration paths and removal</summary>

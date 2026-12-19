@@ -18,6 +18,10 @@ The importer looks under Claude Code's `projects` directory and Codex's `session
 
 ## Files and trust
 
+Starting with 0.1.1, encrypted records and indexes can include the resolved working directory and an ID linking a follow-up to its original task. These fields are local. Excerpts may include the original question when a later turn corrects a decision. Handoff references are resolved only within the currently eligible records of the same project.
+
+Linking a nested folder excludes its earlier records from parent searches, including after disconnection. Older parent records without a working directory are hidden whenever that parent has a separately configured or disabled child. Reimporting matching local transcripts can restore the missing paths. Without the originals those entries remain stored but hidden. The derived search index rebuilds automatically. Existing quotations in other records can still appear.
+
 - The installer merges two command hooks into `~/.claude/settings.json` and `~/.codex/hooks.json`. It respects absolute `CLAUDE_CONFIG_DIR` and `CODEX_HOME` overrides. Existing changed files get timestamped sibling backups. Backups can contain secrets.
 - `~/.shared-memory/app/memory-local.cjs` is executable code. Review updates before running `install`. Protect the file and the Node executable from changes by other users. A CLI may retain trust when the command path stays the same.
 - `~/.shared-memory/config.json` contains project paths and a random local key in readable form. Records, pending prompts and search indexes use AES-256-GCM. The key lives beside the data, so anyone with access to this account can recover it. Keep the entire directory out of version control and shared folders. Use OS permissions and disk encryption. File sizes, counts and times can be visible.
