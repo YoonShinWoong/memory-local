@@ -116,7 +116,7 @@ The key lives alongside the data. Anyone with access to this OS account can read
 - **Local CLIs on one computer.** Cloud-only sessions cannot run these local hooks. Link worktrees outside selected folders separately.
 - **Search uses words and recency.** Distant paraphrases may be missed. Historical imports depend on compatible JSONL records and matching paths. Each side of a stored turn is limited to 12,000 characters.
 - **Privacy controls apply to Memory Local.** Secret filters can miss sensitive text. The original CLI may keep a private turn. Existing quotations can persist in other answers.
-- **Testing.** Linux with synthetic conversations, hook payloads and Codex hook discovery. Live model replies, macOS and native Windows shells still need field testing. In WSL, run setup and both CLIs in the same distribution.
+- **Testing.** [Automated checks](https://github.com/YoonShinWoong/memory-local/actions/workflows/ci.yml) run on macOS, Windows and Ubuntu with Node.js 22 and 24 using fictional data. Codex hook discovery was verified on Linux. Live model replies and end-to-end CLI use on macOS and Windows still need field testing. In WSL, run setup and both CLIs in the same distribution.
 
 <details>
 <summary>Commands, configuration paths and removal</summary>
