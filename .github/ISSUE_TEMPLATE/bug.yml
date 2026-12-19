@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible problem with a synthetic example
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep private data out of this form. Never attach real prompts, transcripts,
+        keys, absolute paths, settings or logs. See SECURITY.md for private reports.
+  - type: input
+    id: env
+    attributes:
+      label: OS, shell, Node.js, Memory Local and CLI versions
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce with made-up projects and prompts
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true

@@ -1,0 +1,31 @@
+{
+  "name": "memory-local",
+  "version": "0.1.0",
+  "description": "Share selected project context between Claude Code and Codex on one computer.",
+  "license": "MIT",
+  "bin": {
+    "memory-local": "memory-local.cjs"
+  },
+  "files": [
+    "memory-local.cjs",
+    "README.ko.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "node --check memory-local.cjs",
+    "demo": "node memory-local.cjs demo",
+    "test": "node --test"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "memory",
+    "hooks",
+    "local-first"
+  ]
+}

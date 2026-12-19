@@ -1,0 +1,23 @@
+node_modules/
+coverage/
+*.log
+*.tgz
+*.zip
+*.bundle
+.DS_Store
+.env
+.env.*
+*.pem
+*.key
+# User data, CLI settings, backups, transcripts and derived storage
+.shared-memory/
+.claude/
+.codex/
+config.json
+settings.json
+hooks.json
+*.bak
+*.jsonl
+*.mem
+*.index
+*.tmp
