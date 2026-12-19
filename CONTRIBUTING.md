@@ -10,6 +10,7 @@ Use Node.js 22 or later. No dependency installation or AI account is required.
 npm run check
 npm test
 npm run demo
+npm run docs:check
 npm pack --dry-run --ignore-scripts
 ```
 
@@ -28,11 +29,13 @@ The single runtime file keeps the installed hook easy to audit. It copies itself
 | `inspect`, `configure` | Merge and remove only the installed hooks. |
 | `main`, `demo` | Run the CLI and the account-free example. |
 
+Run `npm run docs` after changing the demo output. The script regenerates the two logos and four previews from fictional examples.
+
 ## Before sending a change
 
 - Describe what a user sees and how the change was tested. State the OS, Node version and CLI versions when relevant.
 - Update both README files and the security notes for any change to stored data, permissions or outbound context.
 - Preserve existing hooks. Do not silently enable new folders, transmit records elsewhere, or change the format without a migration plan.
-- Review the package file list. It should contain only the CLI, package manifest, license, English and Korean READMEs, contribution guide and security notes.
+- Review the package file list. It should contain only the CLI, package manifest, license, English and Korean READMEs, README assets, contribution guide and security notes.
 
 Contributions are distributed under the project's [license](LICENSE).

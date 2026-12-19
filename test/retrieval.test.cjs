@@ -68,6 +68,7 @@ test('yesterday means the previous local date even if newer work exists', () => 
   put('shop', 'claude', 'older', '로고 제작', '네이비로 확정', Date.now() - yesterday.getTime());
   const ctx = ask('codex', shop, 'later', '어제 하던 거 계속하자');
   assert.match(ctx, /네이비/);
+  assert.match(ask('codex', shop, 'later', 'Continue what we worked on yesterday'), /네이비/);
   assert.doesNotMatch(ctx, /UNIQUE/);
   assert.equal(ask('codex', shop, 'later', '그제 하던 거 마저 해줘'), '');
 });

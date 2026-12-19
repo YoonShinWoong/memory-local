@@ -1,91 +1,163 @@
-# Memory Local
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="Memory Local · 메모리 로컬" width="340">
+  </picture>
+</p>
 
-[English](README.md) · [보안과 개인정보](SECURITY.md) · [기여 안내](CONTRIBUTING.md) · [라이선스](LICENSE)
+<h3 align="center">도구를 바꿔도, 하던 일 그대로.</h3>
 
-**처음에 프로젝트만 선택한 뒤 두 도구에 평소처럼 질문하세요.** 새 질문을 보낼 때 관련된 대화를 최대 3개 찾아 현재 모델에 전달합니다. 답변이 끝나면 문답을 자동으로 저장합니다. 대화마다 저장하거나 불러오라는 요청을 할 필요가 없습니다.
+<p align="center">
+  Claude Code에서 시작하고 Codex에서 이어가세요. 반대도 됩니다.<br>
+  이전 대화에서 지금 필요한 부분을 찾아 다음 질문에 붙여 줍니다.
+</p>
 
-같은 프로젝트의 Claude Code에서 “결제 중복 방지 코드는 끝났고 통합 테스트만 남았어”라고 말한 뒤, Codex 새 세션에서 “그거 이어서 해줘”라고 해보세요. 같은 프로젝트의 최근 대화를 찾아 이어줍니다. 반대로 Codex에서 Claude Code로 옮겨도 동작합니다.
+<p align="center">
+  <a href="README.md">English</a> · 한국어
+</p>
 
-## 설치 전 체험
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-22%2B-171717?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22 이상">
+  <img src="https://img.shields.io/badge/runtime%20dependencies-0-404040" alt="추가 실행 패키지 없음">
+  <img src="https://img.shields.io/badge/search-local-595959" alt="로컬 검색">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-171717" alt="MIT 라이선스"></a>
+</p>
 
-Node.js 22 이상이 있다면 압축을 푼 폴더에서 실행해 보세요. 임시 폴더와 가상 대화만 사용합니다. 실제 설정이나 기록을 읽을 필요가 없고 계정 없이도 작동합니다.
+<p align="center">
+  <a href="#주요-기능">주요 기능</a> · <a href="#시작하기">시작하기</a> · <a href="#동작-방식">동작 방식</a> · <a href="#개발과-기여">개발과 기여</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/demo-ko-dark.svg">
+    <img src="assets/screenshots/demo-ko-light.svg" alt="Claude Code에서 결제 중복 방지 작업을 마치고 Codex에 이어서 해 달라고 하자 남은 재시도 테스트가 전달되는 예시" width="1100">
+  </picture>
+</p>
+<p align="center"><sub>가상 대화를 넣은 실제 CLI 데모 출력입니다. 마지막 줄은 Codex에 전달되는 대화 발췌문입니다.</sub></p>
+
+---
+
+Claude Code에서 결제 중복 방지 코드를 고치고 재시도 테스트만 남겨 뒀습니다. 같은 폴더에서 Codex를 열고 “그거 이어서 해줘”라고 하면, 어디까지 했는지 어떻게 알 수 있을까요?
+
+**메모리 로컬**은 처음에 선택한 폴더에서 질문과 최종 답변을 저장합니다. 다음 질문을 보낼 때 관련된 대화를 찾아 짧게 붙여 줍니다. 도구를 옮길 때마다 진행 상황을 정리하거나 대화를 복사할 필요가 없습니다.
+
+## 주요 기능
+
+- **하던 일부터 이어서.**<br>
+  “그거 마저 해줘”처럼 주어가 없는 요청에는 현재 프로젝트의 최근 대화 한 건에서 최대 두 문답을 찾습니다. 중간에 다른 프로젝트를 잠깐 열었어도 그쪽의 최신 대화가 끼어들지 않습니다.
+
+- **다른 프로젝트의 결정도 함께.**<br>
+  “결제 재시도는 몇 번으로 정했지?”라고 물어보면 연결한 폴더 전체를 검색합니다. 한국어 조사와 `결제`·`payment` 같은 일부 한영 개발 용어를 처리합니다.
+
+- **필요한 만큼만.**<br>
+  질문에 따라 최대 세 문답을 발췌합니다. 현재 세션은 제외하고, 최근에 전달한 내용의 반복을 줄입니다. 관련 기록이 없으면 아무것도 붙이지 않습니다.
+
+- **저장 범위는 직접 선택.**<br>
+  예전 대화를 가져오거나 새 대화부터 시작하세요. 질문에 `[비공개]`를 붙이면 해당 문답의 검색과 저장을 모두 건너뜁니다.
+
+## 시작하기
+
+**Node.js 22 이상**이 필요합니다. 설치 전 데모는 임시 폴더에 가상 대화를 만들어 실제 훅을 실행합니다. 기존 설정과 대화 기록은 그대로 둡니다.
 
 ```sh
+git clone https://github.com/YoonShinWoong/memory-local.git
+cd memory-local
 node memory-local.cjs demo
 ```
 
-시스템 언어에 따라 한국어 또는 영어 안내를 표시합니다. 한국어를 직접 선택하려면 macOS·Linux에서는 `export MEMORY_LOCAL_LANG=ko`, Windows PowerShell에서는 `$env:MEMORY_LOCAL_LANG="ko"`를 먼저 실행하세요.
+**선택한 프로젝트끼리 대화를 공유합니다.** 검색된 발췌문은 현재 사용하는 AI 서비스에 질문과 함께 전달됩니다. 두 서비스에 모두 공유할 수 있는 프로젝트만 선택하세요.
 
-**선택한 폴더는 하나의 공유 범위가 됩니다.** 대화는 이 기기에 저장하지만 관련 발췌문은 질문과 함께 사용하는 AI 서비스로 넘어갑니다. 두 서비스에 모두 공유해도 되는 프로젝트만 고르세요.
+1. 터미널에서 `node memory-local.cjs`를 실행합니다.
+2. **1번**으로 로컬 기록에서 프로젝트 목록을 찾거나 **2번**으로 경로를 입력합니다. 선택한 폴더의 하위 폴더도 포함됩니다. 목록을 확인하고 진행하세요. 과거 대화 가져오기는 따로 선택합니다.
+3. 두 CLI를 다시 열고 `/hooks`에서 `UserPromptSubmit`과 `Stop`을 확인합니다. Node가 `~/.shared-memory/app/memory-local.cjs hook claude` 또는 `hook codex`를 실행하는지 검토한 뒤 Codex에서 두 훅을 신뢰로 지정하세요.
+4. Claude Code에서 테스트 계획을 세워 달라고 요청합니다. 답변이 끝나면 같은 프로젝트에서 Codex 새 세션을 열고 “그거 이어서 해줘”라고 해보세요.
 
-## 이전 로컬 버전을 설치했다면
+평소에는 별도 표시 없이 질문하면 됩니다. 검색 범위를 정하고 싶을 때는 다음처럼 쓸 수 있습니다.
 
-새로 받은 파일이 있는 폴더에서 아래 명령만 실행하세요. 저장된 대화와 프로젝트 목록을 유지하고 검색 색인을 준비합니다. 이후 두 도구를 다시 열고 변경된 훅이 있으면 확인하세요.
-
-```sh
-node memory-local.cjs install
-```
-
-아직 설치하지 않았다면 다음 절차를 따르세요.
-
-## 처음 한 번
-
-1. [Node.js](https://nodejs.org/) 22 이상과 훅을 지원하는 최신 Claude Code 및 Codex CLI를 준비하세요. 두 도구를 사용하는 같은 사용자 계정에서 진행합니다.
-2. `memory-local.cjs`를 받은 폴더에서 터미널을 열고 다음 명령을 실행하세요.
-
-   ```sh
-   node memory-local.cjs
-   ```
-
-3. **1번**을 고르고 공유할 폴더 번호를 `1 3`처럼 입력하세요. 목록은 기존 로컬 대화 파일 앞부분에서 작업 경로를 찾아 만듭니다. 원하는 폴더가 없으면 **2번**으로 경로를 한 줄에 하나씩 직접 입력하세요. 상위 폴더를 추가하면 하위 폴더도 포함됩니다.
-4. 목록을 확인하고 `y`를 입력하세요. 이전 대화도 가져오려면 다음 질문에도 `y`를 입력합니다. 지원하는 로컬 JSONL 기록에서 사용자 질문과 최종 답변을 가져옵니다.
-5. 두 CLI를 다시 열고 각각 `/hooks`를 확인하세요. Codex에서 `UserPromptSubmit`과 `Stop`이 로컬 Node로 `~/.shared-memory/app/memory-local.cjs hook codex`를 실행하는지 검토한 후 신뢰로 지정하세요. Claude Code에서는 끝이 `hook claude`인 두 명령을 확인하세요.
-
-## 바로 확인하기
-
-두 프로젝트를 연결하고 첫 프로젝트의 Claude Code에서 “테스트 쿠폰 이름은 파랑새42야. 확인해 줘.”라고 해보세요. 답변이 끝나면 두 번째 프로젝트에서 Codex 새 세션을 열고 “테스트 쿠폰 이름이 뭐였지?”라고 물어보세요.
-
-| 질문 예시 | 검색 범위 |
-| --- | --- |
-| 그거 이어서 해줘 | 현재 프로젝트의 최근 대화 한 세션에서 최대 두 문답 |
-| 어제 하던 거 계속하자 | 컴퓨터의 현지 날짜 기준 어제의 대화 |
+| 질문 예시 | 동작 |
+|---|---|
+| 어제 하던 거 계속하자 | 이 컴퓨터의 현지 날짜 기준으로 어제 대화 검색 |
 | 클코에서 하던 거 마저 해줘 | Claude Code의 대화 중 현재 프로젝트 우선 |
-| shop 프로젝트에서 하던 거 이어서 해줘 | 연결한 shop 프로젝트의 최근 세션 |
-| 테스트 쿠폰 이름이 뭐였지? | 연결된 프로젝트에서 주제와 관련된 문답을 검색 |
-| 새 주제, 로그인 페이지를 새로 만들자 | 이전 문답을 불러오지 않고 새 문답은 저장 |
-| 이건 저장하지 마. 쿠폰은 어떻게 처리해? | 이번 문답의 검색과 저장 생략 |
-| [기억:현재] 배포 절차는? | 현재 프로젝트만 |
-| [기억:shop] 결제 방식은? | 이름이 shop인 프로젝트만 |
-| [비공개] 이 오류를 설명해 줘 | 이번 문답의 자동 검색과 저장을 건너뜀 |
+| `[기억:현재] 배포 절차는?` | 현재 프로젝트만 검색 |
+| `[기억:shop] 결제 방식은?` | shop 프로젝트만 검색 |
+| 새 주제, 로그인 페이지를 만들자 | 이전 기록을 불러오지 않고 새 문답은 저장 |
+| `[비공개] 이 오류를 설명해 줘` | 이번 문답의 검색과 저장 생략 |
 
-추가 표시는 선택 사항입니다. 과거 기록을 참고했다는 안내를 매번 붙이도록 요청하지 않습니다. 현재 코드와 요청이 우선이며, 출처를 물어보거나 과거 기록과 충돌할 때는 관련 출처를 알려 주도록 했습니다. 실제 답변 표현과 도구의 훅 실행 표시는 각 CLI가 결정합니다.
+## 동작 방식
 
-## 관리하기
-
-```sh
-node memory-local.cjs status
-node memory-local.cjs add
-node memory-local.cjs search "쿠폰"
-node memory-local.cjs import
-node memory-local.cjs remove shop
-node memory-local.cjs uninstall
+```mermaid
+flowchart LR
+    C[Claude Code] --> P[UserPromptSubmit]
+    X[Codex] --> P
+    P --> R[로컬 검색]
+    D[(선택한 프로젝트 기록)] --> R
+    R --> M[질문과 관련 발췌문]
+    M --> A[현재 사용 중인 도구]
+    A --> S[Stop]
+    S -->|질문과 최종 답변| D
 ```
 
-순서대로 상태 확인, 폴더 추가, 직접 검색, 과거 기록 가져오기, 프로젝트 연결 해제, 훅 제거 명령입니다. `status`에서 프로젝트 이름과 기록 건수를 볼 수 있습니다. Node 실행 경로가 바뀌면 `node memory-local.cjs install`을 실행하고 훅을 다시 확인하세요. 다운로드한 파일을 지웠다면 홈 폴더의 `.shared-memory/app` 안에서 실행하면 됩니다.
+[Claude Code](https://code.claude.com/docs/en/hooks)와 [Codex](https://developers.openai.com/codex/hooks/)의 공식 훅을 사용합니다. 검색을 위해 별도의 모델을 호출하지 않습니다. 원래 대화를 직접 찾아 다시 열고 싶다면 [에이두](https://github.com/YoonShinWoong/aidoo)도 함께 쓸 수 있습니다. 두 도구는 각각 독립적으로 동작합니다.
 
-## 공유 범위와 한계
+### 내 데이터
 
-- 연결된 프로젝트는 서로의 대화를 검색합니다. 검색은 로컬에서 처리하며 **선택된 발췌문은 현재 사용하는 AI 서비스에 전송됩니다.** 함께 공개하면 안 되는 업무용·개인용 프로젝트는 한 목록에 연결하지 마세요. 다른 프로젝트의 답변에 이미 인용된 내용은 원본 프로젝트를 분리해도 남을 수 있습니다.
-- 저장 위치는 `~/.shared-memory`입니다. 로컬 기록은 AES-256-GCM으로 암호화합니다. 자동 복호화 키도 같은 계정의 `config.json`에 보관하므로 이 폴더를 공유하거나 동기화하지 마세요. 같은 사용자 권한을 가진 프로그램이 키를 읽을 수 있습니다.
-- 도구 로그와 내부 추론은 별도 수집하지 않습니다. 질문과 최종 답변은 각각 최대 12,000자로 제한합니다. 일부 비밀값 패턴을 제외하지만 민감한 내용이 남을 수 있습니다. 비공개 표시는 원래 CLI의 기록을 끄지 않습니다.
-- Claude Code의 `projects`와 Codex의 `sessions`, `archived_sessions` 아래 지원하는 기록을 읽습니다. 저장 형식이나 경로가 다르면 누락될 수 있습니다. 한글 조사와 자주 쓰는 일부 한영 개발 용어를 처리하는 키워드 검색입니다. 표현이 크게 다르면 놓칠 수 있습니다. 현재 세션은 자동 검색에서 제외하며 최근 5회 문답에서 전달한 발췌문은 명시적으로 과거 내용을 묻지 않는 한 반복 사용을 줄입니다. 최신 대화가 현재 세션이면 막연한 이어가기 요청에 다른 세션을 섞지 않습니다.
-- `local-records`의 암호화된 검색 색인은 설치나 기록 가져오기 때 준비합니다. 색인이 없거나 손상된 경우 다시 만들며, 큰 기록을 처음 처리할 때 시간이 걸릴 수 있습니다. 추가 패키지나 외부 검색 서비스는 필요하지 않습니다.
-- 기존 `~/.claude/settings.json`과 `~/.codex/hooks.json`은 변경 전에 백업합니다. 별도 `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`을 쓰면 그 경로를 따릅니다. 예전 다중 기기 버전 설정이 있으면 덮어쓰지 않고 중단합니다.
-- 연결 해제와 훅 제거는 로컬 기록을 보존합니다. 완전 삭제 시 훅을 제거하고 두 CLI를 종료한 뒤 보관할 내용이 없는지 확인하고 `~/.shared-memory`를 정리하세요.
-- Linux에서 예제 기록으로 양방향 검색과 실제 Codex의 훅 인식을 검증했습니다. Claude Code 실세션, macOS 및 Windows 네이티브 환경은 미검증입니다. WSL에서는 두 CLI와 이 파일을 같은 WSL에서 실행하세요. 웹·클라우드 전용 세션에는 적용되지 않습니다.
+스크립트 자체에는 네트워크 통신이나 사용 통계 수집 기능이 없습니다. 현재 사용하는 CLI가 모델에 요청을 보내거나 기록을 남길 때 발췌문도 포함될 수 있습니다. 과거 대화는 참고용 인용문으로 전달됩니다. 이전 결정이 지금도 유효한지는 현재 코드와 대조해 확인하세요.
 
-## 개발 및 기여
+| `~/.shared-memory/` 아래 경로 | 저장 내용 |
+|---|---|
+| `config.json` | 선택한 폴더와 로컬 복호화 키 |
+| `local-records/` | 암호화한 문답과 검색 색인 |
+| `pending/` | 답변을 기다리는 암호화된 질문 |
+| `app/` | 설치된 스크립트 사본 |
 
-소스 폴더에서 `npm test`를 실행하세요. 별도 패키지 설치 없이 임시 폴더와 가상 문답으로 검사합니다. 이슈나 PR에는 실제 대화, 절대 경로, 비밀값, 설정 파일을 첨부하지 마세요. 보안 문제는 [비공개 제보 절차](SECURITY.md#reporting-a-concern)를 참고하세요.
+키도 같은 계정에 저장하므로 해당 계정에 접근할 수 있는 프로그램은 기록을 읽을 수 있습니다. 이 폴더를 공유하거나 버전 관리에 넣지 마세요. 자세한 내용은 [보안과 삭제 절차](SECURITY.md)를 참고하세요.
 
-이 프로젝트는 Anthropic 및 OpenAI와 독립적으로 개발되었습니다.
+### 현재 지원 범위
+
+- **한 컴퓨터의 로컬 CLI.** 웹이나 클라우드에서만 실행되는 대화에는 로컬 훅이 적용되지 않습니다. 선택한 경로 밖의 Git 워크트리는 따로 연결하세요.
+- **키워드와 최근 작업을 기준으로 검색.** 표현이 크게 다르면 놓칠 수 있습니다. 기존 대화의 저장 형식이 달라졌거나 폴더를 옮긴 경우 가져오기에서 누락될 수 있습니다. 질문과 답변은 각각 최대 12,000자로 제한합니다.
+- **비공개 표시의 범위.** 원래 CLI에는 기록이 남을 수 있습니다. 일부 비밀값을 걸러내지만 모든 민감한 내용을 찾을 수는 없습니다. 이미 다른 답변에 인용된 내용도 남을 수 있습니다.
+- **검증 환경.** Linux에서 예시 대화로 양방향 전달과 Codex의 훅 인식을 확인했습니다. 실제 모델 응답, macOS와 Windows 기본 셸에서는 추가 확인이 필요합니다. WSL에서는 두 CLI와 이 스크립트를 같은 배포판에서 실행하세요.
+
+<details>
+<summary>관리 명령과 설정 파일, 제거 방법</summary>
+
+다운로드한 스크립트가 있는 폴더나 설치된 `~/.shared-memory/app`에서 실행하세요. 한국어를 지정하려면 macOS·Linux에서 `export MEMORY_LOCAL_LANG=ko`, Windows PowerShell에서 `$env:MEMORY_LOCAL_LANG="ko"`를 먼저 실행하세요.
+
+| `node memory-local.cjs` 뒤에 붙이는 명령 | 동작 |
+|---|---|
+| `status` | 연결된 폴더, 저장 건수와 훅 등록 상태 확인 |
+| `add ./frontend ./api` | 목록을 검토한 뒤 폴더 추가 |
+| `search "재시도"` | 직접 검색. 검색어를 생략하면 최근 대화 표시 |
+| `import shop` | 확인 후 shop의 이전 대화 가져오기 |
+| `remove shop` | 연결 해제. 기존 기록은 보존 |
+| `install` | 현재 파일로 설치본 갱신 또는 훅 복구 |
+| `uninstall` | 이 도구의 훅만 제거. 두 CLI를 다시 시작해야 적용 |
+
+기존 `~/.claude/settings.json`과 `~/.codex/hooks.json`은 변경 전에 백업합니다. `CLAUDE_CONFIG_DIR`과 `CODEX_HOME`에 별도 절대 경로를 지정했다면 해당 경로를 따릅니다. 가져오기에서는 Claude Code의 `projects`, Codex의 `sessions` 및 `archived_sessions` 아래 지원하는 JSONL을 읽습니다. 완전히 제거하려면 [기록 삭제 절차](SECURITY.md#retention-and-deletion)를 확인하세요.
+
+</details>
+
+## 개발과 기여
+
+```sh
+npm run check     # CLI 문법 확인
+npm test          # 임시 프로필로 자동 테스트
+npm run demo      # 가상 대화로 동작 확인
+npm run docs      # 한영 README 미리보기 다시 생성
+```
+
+별도 패키지 설치나 AI 계정 없이 실행됩니다. 저장소의 `.tool-versions`는 Node.js 22.22.1을 지정합니다.
+
+```text
+memory-local.cjs   CLI, 훅 등록, 대화 가져오기와 로컬 검색
+assets/            테마별 로고와 터미널 미리보기
+scripts/           문서용 이미지 생성
+test/              검색, 개인정보 처리와 설치 테스트
+```
+
+[기여 안내](CONTRIBUTING.md)를 참고해 주세요. 이슈와 테스트에는 가상 데이터를 사용하세요. 이 프로젝트는 Anthropic 및 OpenAI와 독립적으로 개발되었습니다.
+
+## 라이선스
+
+[MIT](LICENSE).

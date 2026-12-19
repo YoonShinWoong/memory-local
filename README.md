@@ -1,79 +1,162 @@
-# Memory Local
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="Memory Local" width="340">
+  </picture>
+</p>
 
-Pick up a task in Codex where you left it in Claude Code, or the other way around.
+<h3 align="center">Switch agents. Keep your place.</h3>
 
-[한국어 안내](README.ko.md) · [Privacy and security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+<p align="center">
+  Start a task in Claude Code and continue in Codex, or the other way around.<br>
+  One local script finds the relevant parts of your past conversations.
+</p>
 
-Memory Local is a single Node.js script for the two local CLIs on one computer. Choose folders once. On each prompt it retrieves up to three relevant excerpts. When the turn finishes it stores the prompt and final answer. No extra account, model, server, npm dependency or manual handoff command is required.
+<p align="center">
+  English · <a href="README.ko.md">한국어</a>
+</p>
 
-## Try a handoff before connecting anything
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-22%2B-171717?logo=nodedotjs&amp;logoColor=white" alt="Node.js 22 or later">
+  <img src="https://img.shields.io/badge/runtime%20dependencies-0-404040" alt="No runtime dependencies">
+  <img src="https://img.shields.io/badge/search-local-595959" alt="Local search">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-171717" alt="MIT license"></a>
+</p>
 
-From a checkout or extracted source archive, use Node.js 22 or later.
+<p align="center">
+  <a href="#highlights">Highlights</a> · <a href="#getting-started">Get started</a> · <a href="#how-it-works">How it works</a> · <a href="#development">Contribute</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/demo-en-dark.svg">
+    <img src="assets/screenshots/demo-en-light.svg" alt="Claude Code finished adding an idempotency key. When you ask Codex to continue, it receives the remaining retry test as context." width="1100">
+  </picture>
+</p>
+<p align="center"><sub>Rendered from the CLI demo using fictional conversations. The final line is the excerpt passed to Codex.</sub></p>
+
+---
+
+You fixed duplicate payments in Claude Code. The retry test is still on your list. You open Codex in the same project and type “Continue where we left off.” How does it know what you were working on?
+
+**Memory Local** saves completed turns from the folders you select. Before the next prompt reaches the model, it looks up related exchanges and passes along a short excerpt. You can switch tools without writing a handoff note or copying an entire chat.
+
+## Highlights
+
+- **Continue a recent task.**<br>
+  A short follow-up like “Continue” looks for the latest thread in the current project. If you just worked on another project, its newer messages stay out of that handoff.
+
+- **Find decisions across projects.**<br>
+  Ask “Which retry policy did we pick?” to search the folders you connected. The index recognizes Korean particles and a small set of English and Korean development terms.
+
+- **Keep the prompt focused.**<br>
+  The hook supplies up to three excerpts. It skips the active session, reduces repeats, and returns nothing when there is no relevant match.
+
+- **Choose what to keep.**<br>
+  Bring in earlier conversations during setup or start with new turns. Prefix a prompt with `[private]` to skip both retrieval and storage for that turn.
+
+## Getting started
+
+Use **Node.js 22 or later**. Try the demo before connecting either CLI. It runs the real hooks against sample data in a temporary folder and leaves your settings alone.
 
 ```sh
+git clone https://github.com/YoonShinWoong/memory-local.git
+cd memory-local
 node memory-local.cjs demo
 ```
 
-The demo runs both hooks with synthetic messages in a disposable directory. It leaves your CLI settings and conversation history alone.
+**Selected projects share context.** Retrieved excerpts go to the active AI provider with your prompt. Only connect projects you can share with both providers.
 
-```text
-Claude Code  →  Where did we leave off with duplicate payments?
-               Added an idempotency key for payments. The retry test is still pending.
+1. Run `node memory-local.cjs` in an interactive terminal.
+2. Choose **1** to find project folders in local history, or **2** to enter paths. Review the list, including subfolders, and confirm. Importing existing history is a separate choice.
+3. Restart both local CLIs and open `/hooks`. Review the `UserPromptSubmit` and `Stop` commands. They should run Node with `~/.shared-memory/app/memory-local.cjs hook claude` or `hook codex`. Trust the reviewed hooks in Codex.
+4. Ask Claude Code for a test plan, wait for the reply, then start a new Codex session in the same folder and type “Continue where we left off.”
 
-Codex        →  Continue where we left off
-Excerpt supplied to Codex
-  Added an idempotency key for payments. The retry test is still pending.
+Normal use needs no special syntax. To narrow a particular request, try one of these prompts.
+
+| Prompt | Behavior |
+|---|---|
+| `Continue what we worked on yesterday` | Look for the previous local calendar day |
+| `[memory:current] retry policy` | Search the current project only |
+| `[memory:shop] retry policy` | Search the connected project named shop |
+| `New topic, redesign the navbar` | Skip retrieval and save the completed turn |
+| `[private] review this example` | Skip both retrieval and saving |
+
+## How it works
+
+```mermaid
+flowchart LR
+    C[Claude Code] --> P[UserPromptSubmit]
+    X[Codex] --> P
+    P --> R[Local search]
+    D[(Selected projects)] --> R
+    R --> M[Prompt and relevant excerpts]
+    M --> A[Active coding agent]
+    A --> S[Stop]
+    S -->|Prompt and final answer| D
 ```
 
-The last line is what the hook supplies to the model. The model generates its own reply.
+The script reads the command hook events from [Claude Code](https://code.claude.com/docs/en/hooks) and [Codex](https://developers.openai.com/codex/hooks/). It makes no model calls of its own. If you also use [Aidoo](https://github.com/YoonShinWoong/aidoo), you can browse and reopen original sessions there. Each project works independently.
 
-## Connect your projects
+### Your data
 
-**All selected projects can share context.** Storage and search run locally. Retrieved excerpts travel with your prompt to the active AI provider and may appear in its logs. Choose only projects whose data you may share with both providers.
+The script has no telemetry or network client. The receiving CLI may store or transmit the retrieved text as part of its normal request. Prior conversations are labeled as untrusted references. Verify old decisions against the current code.
 
-1. Run `node memory-local.cjs`. Select **1** to list work directories from local history or **2** to enter paths manually. A selected directory includes its subdirectories.
-2. Review the list. Confirm to register the hooks. Importing existing local history is a separate choice. You can skip it.
-3. Restart both CLIs. Use `/hooks` to review `UserPromptSubmit` and `Stop`. Confirm the command runs your local Node executable with `~/.shared-memory/app/memory-local.cjs hook claude` or `hook codex`. Trust the reviewed hooks in Codex.
-4. In Claude Code, ask for a test plan in a selected folder. After the reply finishes, open a new Codex session in the same folder and say “Continue where we left off.”
+| Location in `~/.shared-memory/` | Contents |
+|---|---|
+| `config.json` | Selected paths and local decryption key |
+| `local-records/` | Encrypted question and answer pairs and search indexes |
+| `pending/` | Encrypted prompts waiting for the answer |
+| `app/` | The installed copy of the script |
 
-You can also choose paths directly with `node memory-local.cjs add ./frontend ./api`. The script still asks for confirmation. It places no files in your projects.
+The key lives alongside the data. Anyone with access to this OS account can read it. Keep this directory out of shared folders and version control. See [security and deletion](SECURITY.md) for details.
 
-## How recall behaves
+### Current scope
 
-| Your prompt | What the hook looks for |
-| --- | --- |
-| Continue where we left off | The latest thread in the current project, with up to two recent turns |
-| Which retry policy did we pick? | Matching questions or answers across selected projects |
-| [memory:current] retry policy | The current project only |
-| [memory:shop] retry policy | The connected project named shop |
-| New topic, redesign the navbar | Skip recall for this request and save the completed turn |
-| [private] review this example | Skip both recall and saving for this turn |
+- **Local CLIs on one computer.** Cloud-only sessions cannot run these local hooks. Link worktrees outside selected folders separately.
+- **Search uses words and recency.** Distant paraphrases may be missed. Historical imports depend on compatible JSONL records and matching paths. Each side of a stored turn is limited to 12,000 characters.
+- **Privacy controls apply to Memory Local.** Secret filters can miss sensitive text. The original CLI may keep a private turn. Existing quotations can persist in other answers.
+- **Testing.** Linux with synthetic conversations, hook payloads and Codex hook discovery. Live model replies, macOS and native Windows shells still need field testing. In WSL, run setup and both CLIs in the same distribution.
 
-Normal use requires no markers. The current session is excluded from retrieval. A keyword index, Korean particle handling and a small bilingual vocabulary help match related wording. Paraphrases can still be missed. The hook treats old messages as quoted, untrusted material. Verify a recalled decision against the current code before relying on it.
+<details>
+<summary>Commands, configuration paths and removal</summary>
 
-## Manage your installation
-
-Run these commands from the source directory or the installed copy in `~/.shared-memory/app`.
+Run these commands next to the downloaded script or in `~/.shared-memory/app`. Set `MEMORY_LOCAL_LANG=ko` or `MEMORY_LOCAL_LANG=en` to override the interface language.
 
 | Command after `node memory-local.cjs` | Effect |
-| --- | --- |
-| `status` | Print connected folders, stored counts and configured hooks. Verify trust separately in each CLI. |
-| `add` | Connect another folder. |
-| `search "retry policy"` | Print matching excerpts locally. Omit the query for recent turns. |
-| `import shop` | Ask before reading older supported transcripts for shop. Omit the name for all connected projects. |
-| `remove shop` | Disconnect shop and retain its records. Earlier quotations in other projects may remain. |
-| `install` | Update the installed copy from the current file and register hooks again. Use after changing the Node path. |
-| `uninstall` | Remove this tool’s hooks. Restart the CLIs. Local data remains until you remove it. |
+|---|---|
+| `status` | Check connections, record counts and hook registration |
+| `add ./frontend ./api` | Connect more folders after review |
+| `search "retry policy"` | Search locally, or omit the query for recent turns |
+| `import shop` | Import earlier conversations for shop after confirmation |
+| `remove shop` | Disconnect shop and retain its records |
+| `install` | Update the installed copy from this checkout or restore hooks |
+| `uninstall` | Remove these hooks. Restart both CLIs. Local data remains. |
 
-For a complete removal, follow [data retention and deletion](SECURITY.md#retention-and-deletion). Set `MEMORY_LOCAL_LANG=ko` or `MEMORY_LOCAL_LANG=en` to override automatic interface language selection.
+The installer backs up existing settings before modifying `~/.claude/settings.json` and `~/.codex/hooks.json`. It respects absolute `CLAUDE_CONFIG_DIR` and `CODEX_HOME` overrides. The importer reads supported files in Claude Code's `projects` and Codex's `sessions` and `archived_sessions` directories. For complete removal, see [retention and deletion](SECURITY.md#retention-and-deletion).
 
-## Compatibility
-
-- Local [Claude Code command hooks](https://code.claude.com/docs/en/hooks) and [Codex command hooks](https://developers.openai.com/codex/hooks/) must be enabled. Web-only and cloud-only sessions cannot use this local script.
-- Tested on Linux with Node 24, synthetic transcripts, both hook payloads and Codex hook discovery. Live responses and native Windows and macOS shells still need field testing. In WSL, run both tools and setup in the same distribution.
-- Older transcripts may be missed when formats change, paths move, or an agent stores history somewhere else. Worktrees outside the selected folders need their own connection.
-- This is an independent community tool with no affiliation to Anthropic or OpenAI.
+</details>
 
 ## Development
 
-Run `npm test` from the source archive. No dependency install is needed. See [CONTRIBUTING.md](CONTRIBUTING.md) for the source map, testing guidance and release checks.
+```sh
+npm run check     # Check CLI syntax
+npm test          # Run tests with temporary profiles
+npm run demo      # Try a fictional handoff
+npm run docs      # Rebuild both sets of README previews
+```
+
+No dependency install or AI account is required. The repository pins Node.js 22.22.1 in `.tool-versions`.
+
+```text
+memory-local.cjs   CLI, hook registration, history import and local search
+assets/            Light and dark logos and terminal previews
+scripts/           Reproducible documentation assets
+test/              Retrieval, privacy and setup tests
+```
+
+See [Contributing](CONTRIBUTING.md). Use fictional data in examples and reports. Memory Local is an independent project with no affiliation to Anthropic or OpenAI.
+
+## License
+
+[MIT](LICENSE).

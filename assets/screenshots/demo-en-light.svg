@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="450" viewBox="0 0 1100 450" role="img" aria-label="Memory Local demo">
+  <title>Memory Local · Claude Code → Codex</title>
+  <rect x="1" y="1" width="1098" height="448" rx="20" fill="#fcfcfc" stroke="#dadada" stroke-width="2"/>
+  <g font-family="SFMono-Regular,Consolas,Liberation Mono,DejaVu Sans Mono,Apple SD Gothic Neo,Noto Sans CJK KR,monospace">
+    <g fill="#dadada"><circle cx="29" cy="28" r="6"/><circle cx="50" cy="28" r="6"/><circle cx="71" cy="28" r="6"/></g>
+    <g text-anchor="middle"><text x="550" y="34" fill="#595959" font-size="17" font-weight="600">memory-local  /  demo</text></g>
+    <path d="M1 55H1099" stroke="#dadada"/>
+    <text x="38" y="101" fill="#171717" font-size="22" font-weight="700">$ node memory-local.cjs demo</text>
+    <text x="38" y="135" fill="#595959" font-size="18" font-weight="400">Demo using synthetic data. No account needed.</text>
+    <text x="38" y="193" fill="#171717" font-size="20" font-weight="700">Claude Code</text>
+    <text x="193" y="193" fill="#595959" font-size="20" font-weight="400">→</text>
+    <text x="232" y="193" fill="#171717" font-size="20" font-weight="400">Where did we leave off with duplicate payments?</text>
+    <text x="232" y="227" fill="#595959" font-size="18" font-weight="400">Added an idempotency key for payments. The retry test is still pending.</text>
+    <text x="38" y="285" fill="#171717" font-size="20" font-weight="700">Codex</text>
+    <text x="193" y="285" fill="#595959" font-size="20" font-weight="400">→</text>
+    <text x="232" y="285" fill="#171717" font-size="20" font-weight="400">Continue where we left off</text>
+    <rect x="28" y="314" width="1044" height="106" rx="10" fill="#f0f0f0"/>
+    <text x="51" y="351" fill="#595959" font-size="17" font-weight="600">Excerpt supplied to Codex</text>
+    <text x="51" y="392" fill="#171717" font-size="20" font-weight="600">Added an idempotency key for payments. The retry test is still pending.</text>
+  </g>
+</svg>

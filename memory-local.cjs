@@ -300,7 +300,7 @@ function vault(cfg) {
 // Extract content words, keeping common Korean particles out of the index.
 const ignore = new Set(
   `전에 이전 지난 지난번 어제 어제의 어제부터 오늘 그제 그저께 기억 기억해 기억나 대화 관련 내용 얘기 했던 했지 한거 했어 다시 계속 이어서 작업 좀 알려줘 해줘 찾아줘 보여줘 정리해줘 뭐였지 어떻게 왜 우리 내가 하자 해봐 했었지 뭐야 하던 이전에 지난번에 이어가자 진행해줘 지금 여기서 까지 다음 단계 그거 그걸 그것 이거 이걸 저거 나머지 마저 그대로 그럼 그러면 그다음 그다음은 그다음으로 거기서 아까 방금 마지막 남은 어디 어디까지 진행 부탁해 진행하자 마무리 하다가 멈춘 하던거 하던걸 하던거랑 하다가 멈췄지 하려던 남았어 남았지 끝내줘 끝났어 돌려줘 돌려 돌려봐 해봐줘 마무리해줘 진행해 구현해줘 실행해줘 이어갈까 계속해 계속해줘 계속하자 계속할까 계속해서 이어가볼까 이어가보자 이어보자 이어서하자 계속해보자 진행해보자 진행하자 진행해봐 진행상황 봐줘 이어서좀 해보자 하자 마무리하자 이어가자 하자고 끝내자 이어서해 이어서하자 가자 하던일 이어받아 이어받아서 시작해줘 하자 구현하자 얘기한 했었어 했었더라 어디였지 어디였어 됐지 중단한 이어줘 이어가 이어가줘 이어 해주세요 이어서해줘 해줄래 관련해서 있던 최근 부분 대해 방식 때처럼 처럼 에서 으로 하는 하고 대한 기준 구현 만들어줘 바꿔줘 수정해줘 고쳐줘 추가해줘 확인해줘 정했지 하기로 해야 뭐였어 결정 뭐였더라 어떻게할까 거야 어떻게됐어 했더라 해볼까 클코 클로드 클로드코드 코덱스 프로젝트 지난주 그냥 다시한번
-the an of and to for about in on with was did what that how we from this please previous last chat remember continue resume pick up where left off next step steps go ahead finish it do now then just again work working claude code codex project same can you could me our have let's`.split(
+the an of and to for about in on with was did what that how we from this please previous last chat remember continue resume pick up where left off next step steps go ahead finish it do now then just again which work working worked claude code codex project same can you could me our have let's`.split(
     /\s+/,
   ),
 );

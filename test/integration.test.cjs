@@ -190,6 +190,7 @@ test('package whitelist and lifecycle scripts protect the installation boundary'
     'LICENSE',
     'README.ko.md',
     'SECURITY.md',
+    'assets',
     'memory-local.cjs',
   ]);
   for (const event of ['preinstall', 'install', 'postinstall', 'prepare'])
